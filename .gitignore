@@ -17,6 +17,13 @@ venv/
 db.sqlite3
 *.sqlite3
 
+# Node.js / Frontend
+node_modules/
+dist/
+dist-ssr/
+.vite/
+*.local
+
 # IDE
 .vscode/
 .idea/
