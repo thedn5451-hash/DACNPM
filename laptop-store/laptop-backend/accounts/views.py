@@ -1,23 +1,31 @@
+from collections.abc import Mapping
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.exceptions import TokenError
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.contrib.auth import authenticate
-from django.contrib.auth.models import User, Group
-from django.db.models import Count, Sum
+from django.contrib.auth.models import User
+from django.db.models import Sum, F, Q
+from django.db import transaction, connection
+from django.utils.dateparse import parse_datetime
 
 from rest_framework import generics, permissions, status
+from rest_framework.throttling import ScopedRateThrottle
+from rest_framework_simplejwt.settings import api_settings
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 
 from .serializers import (
-    RegisterSerializer, ProfileSerializer, BrandSerializer, CategorySerializer,
+    RegisterSerializer, ProfileSerializer,
     ProductModelSerializer, ProductSerializer,
 )
 from .permissions import IsAdmin, IsEmployee, IsCustomer
-from rest_framework import viewsets
-from .models import Brand, Category, ProductModel, Product
+from .rbac import role_of, user_scopes, DashboardPermission, CatalogPermission, STAFF_PREFIX, has_scope
+from .management_views import AdminUserView, AdminUserDetailView, AdminRoleView
+from .catalog_admin import SafeCatalogViewSet, CategoryViewSet, BrandViewSet
+from .models import ProductModel, Product
+from .catalog_views import PublicProductListView, PublicProductDetailView
 
 
 # 1. Đăng ký tài khoản
@@ -25,15 +33,24 @@ class RegisterView(generics.CreateAPIView):
     queryset = User.objects.all()
     serializer_class = RegisterSerializer
     permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth_register"
 
 
 # 2. Đăng nhập
 class LoginView(APIView):
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth_login"
     def post(self, request):
+        if not isinstance(request.data, Mapping):
+            return Response({"error": "Dữ liệu phải là object."}, status=400)
         username = request.data.get("username")
         password = request.data.get("password")
 
-        if not username or not password:
+        if not isinstance(username, str) or not isinstance(password, str) or not username or not password or len(username) > 150 or len(password) > 256:
             return Response(
                 {"error": "Vui lòng nhập tên đăng nhập và mật khẩu"},
                 status=status.HTTP_400_BAD_REQUEST
@@ -95,13 +112,7 @@ class ProfileView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get_role(self, user):
-        if user.is_superuser:
-            return "Admin"
-        elif user.groups.filter(name="Employee").exists():
-            return "Employee"
-        elif user.groups.filter(name="Customer").exists():
-            return "Customer"
-        return "Unassigned"
+        return role_of(user)
 
     # Xem thông tin cá nhân
     def get(self, request):
@@ -109,7 +120,8 @@ class ProfileView(APIView):
 
         return Response({
             **serializer.data,
-            "role": self.get_role(request.user)
+            "role": self.get_role(request.user),
+            "permissions": user_scopes(request.user)
         })
 
     # Cập nhật thông tin cá nhân
@@ -127,20 +139,28 @@ class ProfileView(APIView):
             "message": "Cập nhật thông tin thành công",
             "user": {
                 **serializer.data,
-                "role": self.get_role(request.user)
+                "role": self.get_role(request.user),
+                "permissions": user_scopes(request.user)
             }
         })
 
 class ChangePasswordView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth_password"
 
+    @transaction.atomic
     def post(self, request):
-        user = request.user
+        if not isinstance(request.data, Mapping):
+            return Response({"error": "Dữ liệu phải là object."}, status=400)
+        from .commerce_services import lock_user
+        lock_user(request.user)
+        user = User.objects.select_for_update().get(pk=request.user.pk)
 
         old_password = request.data.get("old_password")
         new_password = request.data.get("new_password")
 
-        if not old_password or not new_password:
+        if not isinstance(old_password, str) or not isinstance(new_password, str) or not old_password or not new_password or len(old_password) > 256 or len(new_password) > 256:
             return Response(
                 {"error": "Vui lòng nhập đầy đủ mật khẩu"},
                 status=status.HTTP_400_BAD_REQUEST
@@ -161,19 +181,21 @@ class ChangePasswordView(APIView):
             )
 
         user.set_password(new_password)
-        user.save()
+        user.save(update_fields=["password"])
 
         return Response({
-            "message": "Đổi mật khẩu thành công"
+            "message": "Đổi mật khẩu thành công. Vui lòng đăng nhập lại."
         })
 
 class LogoutView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
+        if not isinstance(request.data, Mapping):
+            return Response({"error": "Dữ liệu phải là object."}, status=400)
         refresh_token = request.data.get("refresh")
 
-        if not refresh_token:
+        if not isinstance(refresh_token, str) or not refresh_token or len(refresh_token) > 4096:
             return Response(
                 {"error": "Vui lòng cung cấp Refresh Token"},
                 status=status.HTTP_400_BAD_REQUEST
@@ -181,6 +203,8 @@ class LogoutView(APIView):
 
         try:
             token = RefreshToken(refresh_token)
+            if str(token.get(api_settings.USER_ID_CLAIM)) != str(getattr(request.user, api_settings.USER_ID_FIELD)):
+                return Response({"error": "Refresh token không thuộc tài khoản hiện tại."}, status=403)
             token.blacklist()
 
             return Response(
@@ -195,106 +219,8 @@ class LogoutView(APIView):
             )
 
 
-class AdminUserView(APIView):
-    permission_classes = [IsAdmin]
-
-    def get(self, request):
-        users = User.objects.prefetch_related("groups").annotate(
-            group_count=Count("groups")
-        ).order_by("-date_joined")
-        data = [{
-            "id": user.id,
-            "username": user.username,
-            "email": user.email,
-            "first_name": user.first_name,
-            "last_name": user.last_name,
-            "is_active": user.is_active,
-            "is_superuser": user.is_superuser,
-            "date_joined": user.date_joined,
-            "roles": [group.name for group in user.groups.all()],
-        } for user in users]
-        return Response(data)
-
-    def post(self, request):
-        required = ("username", "password", "role")
-        if any(not request.data.get(field) for field in required):
-            return Response({"error": "Vui lòng nhập tài khoản, mật khẩu và vai trò."}, status=400)
-
-        username = str(request.data["username"]).strip()
-        role = str(request.data["role"])
-        if role not in ("Employee", "Customer", "Admin"):
-            return Response({"error": "Vai trò không hợp lệ."}, status=400)
-        if User.objects.filter(username=username).exists():
-            return Response({"error": "Tên đăng nhập đã tồn tại."}, status=400)
-
-        password = request.data["password"]
-        try:
-            validate_password(password)
-        except ValidationError as error:
-            return Response({"error": error.messages}, status=400)
-
-        user = User.objects.create_user(
-            username=username,
-            email=request.data.get("email", ""),
-            password=password,
-            first_name=request.data.get("first_name", ""),
-            last_name=request.data.get("last_name", ""),
-        )
-        if role == "Admin":
-            user.is_superuser = True
-            user.is_staff = True
-            user.save(update_fields=["is_superuser", "is_staff"])
-        else:
-            group, _ = Group.objects.get_or_create(name=role)
-            user.groups.add(group)
-        return Response({"message": "Tạo tài khoản thành công.", "id": user.id}, status=201)
-
-
-class AdminUserDetailView(APIView):
-    permission_classes = [IsAdmin]
-
-    def patch(self, request, user_id):
-        try:
-            user = User.objects.prefetch_related("groups").get(id=user_id)
-        except User.DoesNotExist:
-            return Response({"error": "Không tìm thấy tài khoản."}, status=404)
-
-        for field in ("email", "first_name", "last_name"):
-            if field in request.data:
-                setattr(user, field, request.data[field])
-        if "is_active" in request.data:
-            user.is_active = bool(request.data["is_active"])
-        user.save()
-
-        if "roles" in request.data:
-            role_names = [role for role in request.data["roles"] if role in ("Employee", "Customer")]
-            user.groups.clear()
-            for role_name in role_names:
-                group, _ = Group.objects.get_or_create(name=role_name)
-                user.groups.add(group)
-        return Response({"message": "Cập nhật tài khoản thành công."})
-
-    def delete(self, request, user_id):
-        try:
-            user = User.objects.get(id=user_id)
-        except User.DoesNotExist:
-            return Response({"error": "Không tìm thấy tài khoản."}, status=404)
-        if user == request.user:
-            return Response({"error": "Không thể vô hiệu chính tài khoản quản trị đang đăng nhập."}, status=400)
-        user.is_active = False
-        user.save(update_fields=["is_active"])
-        return Response({"message": "Đã vô hiệu hóa tài khoản."})
-
-
-class AdminRoleView(APIView):
-    permission_classes = [IsAdmin]
-
-    def get(self, request):
-        return Response([{"id": group.id, "name": group.name} for group in Group.objects.all().order_by("name")])
-
-
 class AdminDashboardView(APIView):
-    permission_classes = [IsEmployee]
+    permission_classes = [DashboardPermission]
 
     def get(self, request):
         return Response({
@@ -302,147 +228,74 @@ class AdminDashboardView(APIView):
             "active_products": Product.objects.filter(is_active=True).count(),
             "models": ProductModel.objects.count(),
             "customers": User.objects.filter(groups__name="Customer").distinct().count(),
-            "employees": User.objects.filter(groups__name="Employee").distinct().count(),
+            "employees": User.objects.filter(Q(groups__name="Employee") | Q(groups__name__startswith=STAFF_PREFIX)).distinct().count(),
             "users": User.objects.count(),
             "stock": Product.objects.aggregate(total=Sum("stock"))["total"] or 0,
         })
 
 
-class BrandViewSet(viewsets.ModelViewSet):
-    queryset = Brand.objects.all().order_by("name")
-    serializer_class = BrandSerializer
-    permission_classes = [IsEmployee]
-
-
-class CategoryViewSet(viewsets.ModelViewSet):
-    queryset = Category.objects.all().order_by("name")
-    serializer_class = CategorySerializer
-    permission_classes = [IsEmployee]
-
-
-class ProductModelViewSet(viewsets.ModelViewSet):
+class ProductModelViewSet(SafeCatalogViewSet):
+    soft_delete = True
     queryset = ProductModel.objects.select_related("brand", "category").prefetch_related("variants").order_by("-updated_at")
     serializer_class = ProductModelSerializer
-    permission_classes = [IsEmployee]
+    permission_classes = [CatalogPermission]
 
 
-class ProductViewSet(viewsets.ModelViewSet):
+class ProductViewSet(SafeCatalogViewSet):
+    soft_delete = True
+
+    def perform_create(self, serializer):
+        from rest_framework.exceptions import PermissionDenied
+        from .warehouse_services import stock_row
+        if serializer.validated_data.get("stock", 0) and not has_scope(self.request.user, "inventory.write"):
+            raise PermissionDenied("Không có quyền nhập tồn đầu kỳ.")
+        if serializer.validated_data.get("price", 0) and not has_scope(self.request.user, "pricing.write"):
+            raise PermissionDenied("Không có quyền thiết lập giá.")
+        product = serializer.save()
+        stock_row(product)
+        from .models import InventoryTransaction
+        InventoryTransaction.objects.create(product=product, kind="Opening", actor=self.request.user, on_hand_delta=product.stock, reserved_delta=0, on_hand_after=product.stock, reserved_after=0, reason="Tồn đầu kỳ khi tạo SKU")
+
+    def perform_update(self, serializer):
+        from rest_framework.exceptions import PermissionDenied
+        from .warehouse_services import adjust_legacy_stock, change_price, evaluate
+        product = serializer.instance
+        stock = serializer.validated_data.get("stock", product.stock)
+        price = serializer.validated_data.get("price", product.price)
+        if stock != product.stock:
+            if not has_scope(self.request.user, "inventory.write"):
+                raise PermissionDenied("Không có quyền điều chỉnh tồn kho.")
+            adjust_legacy_stock(product, self.request.user, stock)
+        if price != product.price:
+            if not has_scope(self.request.user, "pricing.write"):
+                raise PermissionDenied("Không có quyền điều chỉnh giá.")
+            change_price(product, self.request.user, price, "Manual", "Điều chỉnh từ catalog")
+        serializer.save()
+        if price != serializer.instance.price:
+            raise RuntimeError("Không đồng bộ giá.")
+        evaluate(serializer.instance)
+
+    def update(self, request, *args, **kwargs):
+        # Avoid stale form overwrites of stock/price after a COD checkout.
+        with transaction.atomic():
+            pk = kwargs.get("pk")
+            try:
+                rows = Product.objects.filter(pk=pk)
+            except (ValueError, TypeError):
+                return Response({"message": "Không tìm thấy sản phẩm."}, status=404)
+            if connection.vendor == "sqlite":
+                rows.update(stock=F("stock"))
+            product = rows.select_for_update().first()
+            expected = request.data.get("expected_updated_at")
+            if product and expected is not None:
+                try:
+                    same = parse_datetime(str(expected)) == product.updated_at
+                except (TypeError, ValueError):
+                    same = False
+                if not same:
+                    return Response({"message": "Sản phẩm đã thay đổi. Tải lại danh sách trước khi sửa."}, status=409)
+            return super().update(request, *args, **kwargs)
+
     queryset = Product.objects.select_related("model").order_by("-updated_at")
     serializer_class = ProductSerializer
-    permission_classes = [IsEmployee]
-
-
-class PublicProductListView(APIView):
-    permission_classes = [permissions.AllowAny]
-
-    def get(self, request):
-        items = Product.objects.select_related("model__brand", "model__category").filter(is_active=True)
-        query = request.query_params.get("q", "").strip().lower()
-        if query:
-            items = items.filter(name__icontains=query)
-
-        brand = request.query_params.get("brand")
-        if brand:
-            items = items.filter(model__brand__name=brand)
-        category = request.query_params.get("category")
-        if category:
-            items = items.filter(model__category__name=category)
-
-        minimum = request.query_params.get("min_price")
-        maximum = request.query_params.get("max_price")
-        if minimum:
-            items = items.filter(price__gte=minimum)
-        if maximum:
-            items = items.filter(price__lte=maximum)
-
-        sort = request.query_params.get("sort", "relevance")
-        sort_fields = {
-            "price_asc": "price",
-            "price_desc": "-price",
-            "name_asc": "name",
-        }
-        items = items.order_by(sort_fields.get(sort, "-updated_at"))
-
-        try:
-            page = max(1, int(request.query_params.get("page", "1")))
-        except ValueError:
-            page = 1
-        page_size = 6
-        start = (page - 1) * page_size
-        page_items = items[start:start + page_size]
-        results = []
-        for product in page_items:
-            model = product.model
-            results.append({
-                "id": str(product.sku),
-                "name": product.name,
-                "brand": model.brand.name,
-                "category": [model.category.name],
-                "categories": [model.category.name],
-                "price": float(product.price),
-                "original_price": None,
-                "available_quantity": product.stock,
-                "stock": product.stock,
-                "image_url": model.image_url,
-                "description": model.description,
-                "specs": [],
-                "variants": [],
-            })
-
-        brands = [{"value": name, "label": name, "count": count} for name, count in
-                  Brand.objects.filter(is_active=True).annotate(
-                      count=Count("models")
-                  ).values_list("name", "count")]
-        categories = [{"value": name, "label": name} for name in
-                      Category.objects.filter(is_active=True).values_list("name", flat=True).distinct()]
-        return Response({
-            "count": items.count(),
-            "next": start + page_size < items.count(),
-            "results": results,
-            "facets": {"brand": brands, "category": categories},
-            "filter_fields": [
-                {"name": "brand", "label": "Thuong hieu"},
-                {"name": "category", "label": "Danh muc"},
-                {"name": "min_price", "label": "Gia thap nhat"},
-                {"name": "max_price", "label": "Gia cao nhat"},
-            ],
-            "sort_options": [
-                {"value": "relevance", "label": "Lien quan"},
-                {"value": "price_asc", "label": "Gia tang dan"},
-                {"value": "price_desc", "label": "Gia giam dan"},
-                {"value": "name_asc", "label": "Ten A-Z"},
-            ],
-        })
-
-
-class PublicProductDetailView(APIView):
-    permission_classes = [permissions.AllowAny]
-
-    def get(self, request, product_id):
-        try:
-            product = Product.objects.select_related("model__brand", "model__category").get(
-                sku=product_id,
-                is_active=True,
-            )
-        except Product.DoesNotExist:
-            return Response({"detail": "Khong tim thay laptop."}, status=404)
-        model = product.model
-        return Response({
-            "id": str(product.sku),
-            "name": product.name,
-            "brand": model.brand.name,
-            "categories": [model.category.name],
-            "price": float(product.price),
-            "stock": product.stock,
-            "available_quantity": product.stock,
-            "image_url": model.image_url,
-            "images": [model.image_url] if model.image_url else [],
-            "description": model.description,
-            "specs": [],
-            "variants": [{
-                "id": str(product.sku),
-                "name": product.name,
-                "price": float(product.price),
-                "stock": product.stock,
-            }],
-        })
+    permission_classes = [CatalogPermission]

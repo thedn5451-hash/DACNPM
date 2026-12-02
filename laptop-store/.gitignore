@@ -1,0 +1,16 @@
+# Local/runtime artifacts
+**/node_modules/
+**/dist/
+**/.venv/
+**/venv/
+**/__pycache__/
+*.py[cod]
+*.sqlite3
+*.sqlite3-*
+*.sqlite3-journal
+.env
+.env.*
+!.env.example
+.django-secret-key
+**/staticfiles/
+*.log

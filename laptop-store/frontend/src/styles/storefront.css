@@ -1,0 +1,122 @@
+/* React storefront, tiếp tục dùng biến màu và bố cục của bản A. */
+.customer-main { min-height: 65vh; }
+.customer-main h2 { overflow-wrap: anywhere; }
+button:disabled { cursor: not-allowed; opacity: .55; transform: none; }
+button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid #b14c2e; outline-offset: 3px; }
+.search-submit { display: grid; place-items: center; border: 0; padding: 0; background: transparent; cursor: pointer; flex: 0 0 auto; }
+.footer-links button { background: none; border: 0; padding: 0; text-align: left; color: inherit; cursor: pointer; font: inherit; }
+.react-hero-visual { position: relative; min-height: 350px; display: grid; place-items: center; isolation: isolate; }
+.hero-product-glow { position: absolute; inset: 9% 5% 10%; border-radius: 45% 55% 56% 44%; background: linear-gradient(135deg,#f7decd,#f1c6ac); z-index: -2; }
+.hero-product-orbit { position: absolute; inset: 4% 10%; border: 1px dashed #d78e70; border-radius: 50%; transform: rotate(-16deg); z-index: -1; }
+.hero-product-picture { width: 80%; aspect-ratio: 1.45; display: grid; place-items: center; border-radius: 24px; overflow: hidden; background: #fff; box-shadow: 0 24px 50px #6b453022; }
+.hero-product-picture img { width: 100%; height: 100%; object-fit: contain; padding: 12px; }
+.hero-product-caption { position: absolute; bottom: 14%; left: 4%; display: flex; gap: 12px; align-items: center; padding: 12px 18px; border-radius: 12px; background: #fff; box-shadow: 0 8px 22px #5e382421; }
+.hero-product-caption span { color: #df6340; font-size: 23px; }
+.hero-product-caption strong, .hero-product-caption small { display: block; }
+.hero-product-caption small { color: #77736f; margin-top: 3px; }
+.hero-slide-controls { position: absolute; bottom: 0; display: flex; gap: 8px; }
+.hero-slide-controls button { border: 1px solid #a46e56; border-radius: 50%; width: 14px; height: 14px; background: white; cursor: pointer; }
+.hero-slide-controls button[aria-pressed="true"] { background: #df6340; }
+.react-catalog .product-name { font-size: 14px; overflow-wrap: anywhere; }
+.react-catalog .product-price { font-size: 15px; overflow-wrap: anywhere; }
+.react-catalog .product-brand, .react-catalog .availability, .react-catalog .rating-line, .react-catalog .product-specs span, .react-catalog .product-old-price { font-size: 12px; }
+.react-catalog .product-image-wrap img { object-fit: contain; }
+.react-catalog .filter-option, .react-catalog .filter-group legend, .react-catalog .price-range, .react-catalog .price-range input, .react-catalog .sort-control select, .react-catalog .catalog-toolbar, .react-catalog .clear-filters { font-size: 13px; }
+.react-catalog .filter-option { min-height: 36px; }
+.react-catalog .filter-group { border: 0; border-top: 1px solid #eee9e4; margin: 0; min-width: 0; padding-inline: 0; }
+.react-catalog .filter-group legend { font-weight: 700; padding-right: 5px; }
+.react-catalog .filter-chip { font-size: 12px; }
+.react-catalog .filter-chip button { font-size: 16px; }
+.react-pagination { display: flex; flex-direction: column; gap: 12px; align-items: center; padding-top: 24px; font-size: 13px; color: #675d55; }
+.react-pagination .load-more-button { margin: 0; }
+.filter-close, .react-filter-backdrop { display: none; }
+.catalog-skeleton { min-height: 230px; padding: 12px; border: 1px solid #eee8e0; border-radius: 12px; }
+.catalog-skeleton div, .catalog-skeleton span { display: block; background: #f1eae3; border-radius: 6px; margin-bottom: 12px; }
+.catalog-skeleton div { height: 145px; }
+.catalog-skeleton span { width: 80%; height: 14px; }
+.react-breadcrumb { margin: 0 0 20px; flex-wrap: wrap; font-size: 13px; overflow-wrap: anywhere; }
+.react-detail { padding-block: 36px 65px; }
+.react-detail-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 35px; margin-top: 24px; align-items: start; }
+.react-gallery-main { display: grid; place-items: center; min-height: 240px; aspect-ratio: 1.25; padding: 14px; border: 1px solid #eee8e0; border-radius: 16px; background: white; }
+.react-gallery-main img { width: 100%; height: 100%; object-fit: contain; }
+.react-thumbnails { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.react-thumbnails button { border: 1px solid #ddd1c7; padding: 4px; background: #fff; border-radius: 7px; width: 75px; height: 65px; cursor: pointer; }
+.react-thumbnails button[aria-pressed="true"] { border: 2px solid #df6340; }
+.react-thumbnails img { width: 100%; height: 100%; object-fit: contain; }
+.react-product-info { min-width: 0; overflow-wrap: anywhere; }
+.react-product-info h1 { font: 800 clamp(22px,3vw,34px)/1.25 var(--heading); margin: 12px 0; }
+.react-product-info h2 { font-size: 17px; }
+.react-product-info .product-brand, .react-product-info .product-old-price, .react-sku { font-size: 13px; }
+.react-product-info .product-modal__description, .react-product-info .product-spec-list span { font-size: 14px; }
+.react-detail-price { color: #b14c2e; font-size: 27px; font-weight: 800; margin-bottom: 10px; }
+.react-variant-label { display: flex; flex-direction: column; gap: 8px; font-weight: 600; margin-block: 20px; }
+.react-variant-label select { min-height: 42px; width: 100%; font-size: 14px; }
+.react-detail-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
+.react-detail-actions .button { min-height: 48px; font-size: 14px; }
+.react-not-found { min-height: 50vh; }
+@media (min-width: 1200px) { .react-catalog .product-grid { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+@media (max-width: 767px) {
+  .react-hero-visual { min-height: 285px; }
+  .hero-product-caption { padding: 8px 11px; font-size: 12px; }
+  .react-detail-grid { grid-template-columns: minmax(0,1fr); gap: 20px; }
+  .react-detail { padding-block: 22px 38px; }
+  .react-catalog .catalog-toolbar { flex-wrap: wrap; gap: 10px; }
+  .react-filter-panel.is-open { z-index: 36; }
+  .react-filter-backdrop { display: block; position: fixed; inset: 0; z-index: 35; background: #241d1870; border: 0; }
+  .filter-close { display: inline-flex; min-height: 34px; }
+  .react-catalog .product-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .react-catalog .product-name { font-size: 13px; }
+  .react-catalog .product-price { font-size: 13px; }
+  .react-catalog .product-brand, .react-catalog .availability, .react-catalog .product-specs span { font-size: 11px; }
+  .react-catalog .filter-option { min-height: 44px; }
+  .header-search.is-open { z-index: 25; }
+}
+@media (max-width: 365px) { .react-catalog .product-grid { grid-template-columns: minmax(0,1fr); } }
+@media (prefers-reduced-motion: reduce) { .customer-main *, .site-header * { scroll-behavior: auto; transition: none; } }
+
+/* Đợt 6: containment, touch targets, gallery and technical data. */
+.react-catalog .catalog-main, .react-catalog .catalog-toolbar > div,
+.react-catalog .sort-control, .react-catalog .filter-panel,
+.react-product-gallery, .react-gallery-main, .react-product-info { min-width: 0; }
+.react-catalog .filter-option, .react-catalog .filter-chip, .react-catalog .product-specs span { overflow-wrap: anywhere; }
+.react-catalog .filter-option small { font-size: 11px; flex-shrink: 0; color: #6d625b; }
+.react-catalog .filter-placeholder { font-size: 12px; line-height: 1.5; }
+.react-catalog .product-price-row { flex-wrap: wrap; gap: 8px; }
+.react-catalog .product-price-row > div { min-width: 0; }
+.react-catalog .sort-control select { max-width: 100%; }
+.react-catalog .price-range input { max-width: 100%; }
+.react-catalog .product-image-wrap, .react-gallery-main, .react-thumbnails button { background: #f5f2ee; }
+.product-img { opacity: .65; transition: opacity .18s; }
+.product-img.is-loaded { opacity: 1; }
+.react-spec-table { margin: 12px 0; border: 1px solid #e8dfd5; border-radius: 10px; overflow: hidden; }
+.react-spec-table > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 12px; padding: 12px; font-size: 14px; line-height: 1.5; }
+.react-spec-table > div:nth-child(odd) { background: #f7f2ed; }
+.react-spec-table dt { font-weight: 700; }
+.react-spec-table dd { margin: 0; overflow-wrap: anywhere; }
+.react-buy-quantity { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin: 16px 0; font-weight: 600; }
+.react-buy-quantity input { width: 100px; min-height: 44px; border: 1px solid #d8c9bd; border-radius: 8px; padding: 8px; font: inherit; }
+.react-detail-actions .text-link { align-self: center; }
+.react-cart-notice a { text-decoration: underline; }
+@media (max-width: 767px) {
+  .react-catalog .filter-panel.is-open { max-height: 85dvh; overscroll-behavior: contain; }
+  .react-catalog .price-range input, .react-catalog .price-range .button,
+  .react-catalog .filter-close, .react-catalog .mobile-filter-button,
+  .react-catalog .sort-control select, .react-catalog .add-cart-button { min-height: 44px; }
+  .react-catalog .add-cart-button { min-width: 44px; }
+  .react-detail-actions .button { width: 100%; }
+  .react-spec-table > div { font-size: 13px; gap: 8px; }
+}
+@media (max-width: 365px) {
+  .site-header { padding-inline: 10px; gap: 8px; }
+  .site-header .header-actions { gap: 6px; }
+  .site-header .brand { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .product-img { transition: none; } }
+/* Explicit width prevents the gallery aspect ratio + min-height from widening narrow screens. */
+.react-gallery-main { width: 100%; max-width: 100%; min-height: 0; }
+
+
+.catalog-error-fallback { padding-block: 48px; }
+.product-card .product-price-row .text-link { font-size: 12px; }
+.site-footer .footer-content { grid-template-columns: 1.35fr .8fr 1.2fr; }
+@media (max-width: 767px) { .site-footer .footer-content { grid-template-columns: 1fr 1fr; } }

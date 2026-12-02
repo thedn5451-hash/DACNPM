@@ -1,25 +1,5 @@
-# Dữ liệu laptop mẫu
+# Dữ liệu mẫu LaptopStore
 
-Thư mục này cung cấp 18 laptop giả lập và một API test độc lập để thử bộ lọc, tìm kiếm, phân trang, sắp xếp và xem chi tiết. API chỉ đọc dữ liệu từ `laptops.json`; không thay đổi backend Django hoặc cơ sở dữ liệu.
+`laptops.json` là 18 laptop giả lập từ bản A gốc; không phải catalog thương mại được xác minh. Dùng `python manage.py import_sample_catalog` từ `laptop-backend` sau migration. Import chỉ thêm SKU mới; giá, tồn kho và thông số SKU cũ không bị ghi đè. CPU/GPU/RAM/SSD lấy từ trường có sẵn của JSON, 1 TB quy đổi 1024 GB theo cách biểu diễn cấu hình; không gán màn hình, OS, hình ảnh, đánh giá, giá nhập hoặc serial giả.
 
-## Chạy thử
-
-Mở terminal tại thư mục dự án `DACNPM-copy` và chạy:
-
-```powershell
-py -3 .\laptop-store\sample-laptops\server.py
-```
-
-Sau đó mở `laptop-store\frontend\index.html`. API mặc định chạy ở `http://127.0.0.1:8000`, đúng với cấu hình hiện tại của frontend. Nếu cổng 8000 đang được dùng, chạy API ở cổng khác và đổi `LAPTOPIA_API_BASE` trong `laptop-store\frontend\config.js` cho khớp, ví dụ:
-
-```powershell
-py -3 .\laptop-store\sample-laptops\server.py --port 8765
-```
-
-```js
-window.LAPTOPIA_API_BASE = window.LAPTOPIA_API_BASE || "http://127.0.0.1:8765";
-```
-
-Các trường lọc: thương hiệu, danh mục, bộ xử lý, RAM, ổ cứng, card đồ họa và khoảng giá. Có thể thử các kiểu sắp xếp giá tăng/giảm, đánh giá cao và tên A–Z. Giá tính bằng đồng Việt Nam; một số mẫu được đặt hết hàng để thử trạng thái còn/hết hàng.
-
-API có thể kiểm tra trực tiếp tại `http://127.0.0.1:8000/api/products/`; endpoint chi tiết theo mã nằm tại `/api/products/<id>/`.
+Mock server cũ không còn thuộc runtime của Full Project; nếu đã tồn tại trong project nâng cấp, không chạy nó thay Django vì chỉ phục vụ catalog giả lập và không hỗ trợ JWT, giỏ hàng, đơn hàng hoặc quản trị.

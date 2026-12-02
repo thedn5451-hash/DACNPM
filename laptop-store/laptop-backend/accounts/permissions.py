@@ -1,5 +1,6 @@
 
 from rest_framework.permissions import BasePermission
+from .rbac import is_staff_member
 
 
 class IsAdmin(BasePermission):
@@ -8,6 +9,7 @@ class IsAdmin(BasePermission):
     def has_permission(self, request, view):
         return bool(
             request.user.is_authenticated
+            and request.user.is_active
             and request.user.is_superuser
         )
 
@@ -18,13 +20,7 @@ class IsEmployee(BasePermission):
     def has_permission(self, request, view):
         user = request.user
 
-        return bool(
-            user.is_authenticated
-            and (
-                user.is_superuser
-                or user.groups.filter(name="Employee").exists()
-            )
-        )
+        return is_staff_member(user)
 
 
 class IsCustomer(BasePermission):
