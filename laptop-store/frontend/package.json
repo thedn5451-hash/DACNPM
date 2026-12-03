@@ -1,5 +1,5 @@
 {
-  "name": "laptopstore-customer-catalog",
+  "name": "laptopstore-frontend",
   "private": true,
   "version": "1.0.0",
   "type": "module",
@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint .",
-    "test": "node --test tests/catalog.test.js tests/catalog-advanced.test.js tests/catalog-readonly.test.js"
+    "test": "node --test tests/catalog.test.js tests/auth-session.test.js tests/auth-api.test.js tests/cart.test.js tests/order-api.test.js tests/admin.test.js tests/admin-api.test.js tests/catalog-advanced.test.js tests/uc02-commerce.test.js tests/uc04-uc07.test.js tests/uc05-uc08.test.js tests/uc03-uc06.test.js tests/uc09.test.js",
+    "smoke:api": "node scripts/smoke-api.mjs"
   },
   "dependencies": {
     "react": "^19.1.0",

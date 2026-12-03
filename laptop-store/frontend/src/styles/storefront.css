@@ -115,8 +115,20 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
 /* Explicit width prevents the gallery aspect ratio + min-height from widening narrow screens. */
 .react-gallery-main { width: 100%; max-width: 100%; min-height: 0; }
 
-
-.catalog-error-fallback { padding-block: 48px; }
-.product-card .product-price-row .text-link { font-size: 12px; }
-.site-footer .footer-content { grid-template-columns: 1.35fr .8fr 1.2fr; }
-@media (max-width: 767px) { .site-footer .footer-content { grid-template-columns: 1fr 1fr; } }
+/* UC02 reviews: only approved content is rendered; forms remain within narrow layouts. */
+.react-reviews { margin-top: 36px; padding: clamp(14px,3vw,26px); border: 1px solid #e8dfd5; border-radius: 14px; background: #fff; min-width: 0; overflow-wrap: anywhere; }
+.react-reviews h2 { margin: 0 0 16px; }
+.review-summary { font-weight: 700; color: #854127; }
+.review-row { padding: 14px 0; border-bottom: 1px solid #e8dfd5; }
+.review-row small { display: block; color: #6d625b; margin-top: 4px; }
+.review-row p { white-space: pre-wrap; margin-bottom: 0; }
+.review-form { margin-top: 24px; }
+.review-form fieldset { display: grid; gap: 10px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.review-form label { font-weight: 600; }
+.review-form select, .review-form textarea { width: 100%; min-width: 0; border: 1px solid #d8c9bd; border-radius: 8px; background: #fff; padding: 10px; font: inherit; }
+.review-form textarea { resize: vertical; }
+.review-form .button { justify-self: start; }
+.review-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-block: 14px; }
+.review-success, .review-error { padding: 12px; border-radius: 8px; margin-top: 12px; }
+.review-success { background: #edf7ed; color: #205a30; }
+.review-error { background: #fff0ed; color: #8f2a21; }

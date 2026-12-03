@@ -1,0 +1,4 @@
+import AdminDialog from "./AdminDialog.jsx";
+export default function AdminForm({ title, busy, error, blocked = false, onClose, onSave, submitLabel = "Lưu", children }) {
+  return <AdminDialog title={title} busy={busy} onClose={onClose}><form className="admin-form" onSubmit={event => { event.preventDefault(); if (busy || blocked) return; onSave(Object.fromEntries(new FormData(event.currentTarget))); }}><fieldset disabled={busy}>{children}</fieldset>{error && <p className="admin-error" role="alert">{error}</p>}<div className="admin-form__actions"><button type="button" className="button button--outline" disabled={busy} onClick={onClose}>Hủy</button><button type="submit" className="button button--primary" disabled={busy || blocked}>{busy ? "Đang lưu…" : submitLabel}</button></div></form></AdminDialog>;
+}

@@ -2,10 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildProductParams, readCatalogFilters, patchCatalogParams, filterSelection, initialVariantIndex, resolveVariant, canBuy, validatePrice } from "../src/utils/catalog.js";
 import { normalizeProduct } from "../src/utils/normalizeProduct.js";
+import { productPayload } from "../src/utils/admin.js";
 import api from "../src/services/api.js";
 import { getProducts, getProductDetail } from "../src/services/productService.js";
 
 const sample = { id: "SKU-16", name: "Laptop", stock: 0, price: 200, images: ["https://example.com/b.png"], specs: { RAM: "16 GB" }, variants: [{ id: "SKU-8", name: "Laptop 8", price: 100, stock: 5, specs: { RAM: "8 GB" } }, { id: "SKU-16", name: "Laptop 16", price: 200, stock: 0, specs: { RAM: "16 GB" } }] };
+const form = { model: "1", sku: "SKU-16", name: "Laptop", price: "200", stock: "0", is_active: "true" };
 
 test("repeated filter values, deduplication and allowlist", () => {
   const p = buildProductParams({ query: " ASUS TUF ", filters: { brand: ["ASUS", "Lenovo", "ASUS"], ram_gb: ["8", "16"], min_price: "0", unsupported: "1" }, sort: "newest" });
@@ -43,6 +45,11 @@ test("structured specs omit missing values and images deduplicate", () => {
 });
 test("price cap follows Django decimal field", () => {
   assert.equal(validatePrice("0", "999999999999"), ""); assert.ok(validatePrice("0", "1000000000000"));
+});
+test("admin optional technical fields, clear values and validate images", () => {
+  const p = productPayload({ ...form, cpu: " Intel i5 ", ram_gb: "16", storage_gb: "", image_urls: "https://example.com/a.png\nhttps://example.com/a.png" });
+  assert.equal(p.cpu, "Intel i5"); assert.equal(p.ram_gb, 16); assert.equal(p.storage_gb, null); assert.deepEqual(p.image_urls, ["https://example.com/a.png"]);
+  for (const patch of [{ ram_gb: "0" }, { storage_gb: "1.5" }, { image_urls: "ftp://example.com/x" }, { cpu: "a".repeat(161) }]) assert.throws(() => productPayload({ ...form, ...patch }));
 });
 test("Axios catalog uses repeated params and validates SKU returned by server", async () => {
   const old = api.defaults.adapter;

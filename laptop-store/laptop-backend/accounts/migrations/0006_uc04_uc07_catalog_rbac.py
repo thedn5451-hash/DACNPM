@@ -47,7 +47,6 @@ def add_option_attribute_guard(apps, schema_editor):
         schema_editor.execute("""
             ALTER TABLE product_attribute_values ADD CONSTRAINT pav_option_attribute_fk
             FOREIGN KEY (option_id, attribute_id) REFERENCES attribute_options (id, attribute_id)
-            ON UPDATE RESTRICT ON DELETE RESTRICT
         """)
     elif vendor == "sqlite":
         for event in ("INSERT", "UPDATE OF option_id, attribute_id"):
@@ -74,6 +73,35 @@ def remove_option_attribute_guard(apps, schema_editor):
     elif schema_editor.connection.vendor == "sqlite":
         for name in ("pav_option_match_insert", "pav_option_match_update", "option_attribute_guard"):
             schema_editor.execute(f"DROP TRIGGER IF EXISTS {name}")
+
+
+class CategoryParentConstraint(migrations.AddConstraint):
+    """MySQL cannot CHECK a column with AUTO_INCREMENT; keep the state and
+    enforce the same rule using AFTER triggers on MySQL instead."""
+
+    def database_forwards(self, app_label, schema_editor, from_state, to_state):
+        if schema_editor.connection.vendor != "mysql":
+            return super().database_forwards(app_label, schema_editor, from_state, to_state)
+        model = to_state.apps.get_model(app_label, self.model_name)
+        table = schema_editor.quote_name(model._meta.db_table)
+        for event in ("INSERT", "UPDATE"):
+            trigger = schema_editor.quote_name("category_no_self_parent_" + event.lower())
+            schema_editor.execute(f"""
+                CREATE TRIGGER {trigger} AFTER {event} ON {table}
+                FOR EACH ROW
+                BEGIN
+                    IF NEW.parent_id = NEW.id THEN
+                        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Category cannot be its own parent';
+                    END IF;
+                END
+            """)
+
+    def database_backwards(self, app_label, schema_editor, from_state, to_state):
+        if schema_editor.connection.vendor != "mysql":
+            return super().database_backwards(app_label, schema_editor, from_state, to_state)
+        for event in ("insert", "update"):
+            trigger = schema_editor.quote_name("category_no_self_parent_" + event)
+            schema_editor.execute(f"DROP TRIGGER IF EXISTS {trigger}")
 
 
 class Migration(migrations.Migration):
@@ -132,7 +160,7 @@ class Migration(migrations.Migration):
         ),
         migrations.RunPython(populate_slugs, migrations.RunPython.noop),
         migrations.AlterField(model_name="category", name="slug", field=models.SlugField(default=accounts.models.category_slug, max_length=120, unique=True)),
-        migrations.AddConstraint(
+        CategoryParentConstraint(
             model_name='category',
             constraint=models.CheckConstraint(condition=models.Q(('parent', models.F('id')), _negated=True), name='category_not_own_parent'),
         ),
@@ -172,6 +200,6 @@ class Migration(migrations.Migration):
             model_name='productattributevalue',
             constraint=models.CheckConstraint(condition=models.Q(models.Q(('option__isnull', False), ('text_value', '')), models.Q(('option__isnull', True), models.Q(('text_value', ''), _negated=True)), _connector='OR'), name='attribute_value_one_kind'),
         ),
-        migrations.RunPython(add_option_attribute_guard, remove_option_attribute_guard),
+        migrations.RunPython(add_option_attribute_guard, remove_option_attribute_guard, atomic=False),
         migrations.RunPython(seed_permissions, migrations.RunPython.noop),
     ]

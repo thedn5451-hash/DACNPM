@@ -13,7 +13,7 @@ import LoadingSkeleton from "../../components/common/LoadingSkeleton.jsx";
 import EmptyState from "../../components/common/EmptyState.jsx";
 import ErrorMessage from "../../components/common/ErrorMessage.jsx";
 
-export default function CatalogPage({ search = false, home = false, children }) {
+export default function CatalogPage({ cart, search = false, home = false, children }) {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const query = home ? "" : (params.get("q") || "").trim();
@@ -77,7 +77,7 @@ export default function CatalogPage({ search = false, home = false, children }) 
           <div className="active-filters">{Object.entries(filters).flatMap(([name, values]) => (Array.isArray(values) ? values : [values]).map(value => <FilterChip key={`${name}:${value}`} label={chipLabel(name, value)} onRemove={() => change({ [name]: Array.isArray(values) ? values.filter(v => v !== value) : "" })}/>))}</div>
           {priceError ? <ErrorMessage title="Khoảng giá không hợp lệ" message={priceError}/> : <>
             {data.loading && !data.items.length && <LoadingSkeleton cards/>}
-            {data.items.length > 0 && <ProductGrid products={data.items}/>}
+            {data.items.length > 0 && <ProductGrid products={data.items} {...cart}/>}
             {data.error && <ErrorMessage message={data.error} onRetry={data.retry}/>}
             {!data.loading && !data.error && !data.items.length && <EmptyState onAction={query && !Object.keys(filters).length ? () => navigate("/laptops") : clear} actionLabel={query && !Object.keys(filters).length ? "Xem tất cả laptop" : "Xóa bộ lọc"}/>}
             {data.items.length > 0 && <Pagination shown={data.items.length} count={data.count} hasMore={data.next} loading={data.loading} error={data.error} onLoadMore={data.loadMore}/>}

@@ -1,12 +1,16 @@
 import os
 import secrets
+
 from django.core.exceptions import ImproperlyConfigured
 """LaptopStore Django 5.2 settings; local development and explicit deployment configuration."""
 
 from pathlib import Path
+from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / ".env")
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 
